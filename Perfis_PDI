@@ -1,0 +1,271 @@
+/***********************
+ * CONFIGURAÇÃO SIMPLES
+ ***********************/
+const SHEET_NAME = "Respostas ao formulário 1"; // use exatamente esse nome
+const DEST_COL_LETTER = "V";                    // coluna de saída (Perfis)
+const OUTPUT_HEADER = "Perfis (PDI)";
+
+/** PERFIS -> palavras-chave (bem ampliado) */
+const PROFILE_TAGS = {
+  // Comunicação / confiança
+  comunicacao_baixa: [
+    "comunicacao","comunicação","orat","oratória","oratoria","falar em publico","voz","timidez","tímido","introspectivo",
+    "introvertido","reservado","calado","pouco comunicativo","fala pouco","nao sabe se expressar","não sabe se expressar",
+    "dificuldade de se expressar","inseguro para falar","medo de falar","trava na hora de falar","diccao","dicção","entonação","entonacao"
+  ],
+  falta_confianca: [
+    "autoconfianca","auto confianca","confiança","confianca","baixa autoestima","autoestima baixa","inseguro","hesitante",
+    "sem confianca","sem confiança","duvida de si","duvidoso","incerto","medroso","sindrome do impostor","síndrome do impostor",
+    "power pose","power posing","postura de poder","regra dos 5 segundos","5 segundos","5 second rule"
+  ],
+  perfil_comunicador: [
+    "storytelling","histórias","historias","narretiva","narrativa","oratória","oratoria","apresentacao","apresentação","apresentar",
+    "persuasao","persuasão","persuasivo","retorica","retórica","pitch","fala bem","boa comunicacao","boa comunicação","se comunica bem",
+    "escrita clara","clareza","didatica","didática","fala em publico","falar em público","linguagem corporal","voz","diccao","dicção","entonacao","entonação"
+  ],
+  comunicacao_passiva: [
+    "assertividade","comunicacao nao violenta","comunicação não violenta","cnv","nao se posiciona","não se posiciona","pouco expressivo",
+    "evita conflito","evita confrontos","fala indireta","passivo","submisso","nao fala","não fala","falta de posicionamento"
+  ],
+  perfil_empatico: [
+    "escuta ativa","escuta","ouve bem","empatia","empatico","empático","acolhedor","compreensivo","compaixao","compaixão",
+    "inteligencia emocional","inteligência emocional","cnv","feedback com cuidado","colaboracao","colaboração"
+  ],
+
+  // Liderança / autonomia
+  perfil_lideranca: [
+    "lideranca","liderança","gestao de pessoas","gestão de pessoas","influencia","influência","mentor","mentoria","1:1","one on one",
+    "puxa o grupo","toma frente","coordena","coordenação","decide","toma decisao","toma decisão","visao","visão","engajamento",
+    "delegacao","delegação","dar feedback","dar retorno","conduzir reuniao","conduzir reunião","lideranca servidora","liderança servidora"
+  ],
+  autonomia: [
+    "autonomia","accountability","ownership","proatividade","proativo","proativa","iniciativa","independente","resolve sozinho",
+    "resolve sozinha","toma frente","autodidata","auto didata","se vira","se vira sozinho"
+  ],
+  baixa_autonomia: [
+    "precisa de ajuda","depende","nao decide","não decide","nao age sozinho","não age sozinho","espera mandarem","espera instrucoes",
+    "espera instruções","falta iniciativa","pede ajuda o tempo todo","dependente"
+  ],
+  perfil_aprendiz_ativo: [
+    "pede ajuda","sabe pedir ajuda","curioso","curiosa","aprende rapido","aprende rápido","aprendizado continuo","aprendizado contínuo",
+    "busca aprender","quer aprender","faz perguntas","perguntas poderosas","gosta de feedback","aprimorar"
+  ],
+
+  // Energia / emocional
+  baixa_energia: [
+    "desmotivado","desmotivada","sem energia","apatico","apática","apatico","apática","cansado","cansada","desengajado","desengajamento",
+    "procrastinacao","procrastinação","adiar","desanimo","desânimo","sem vontade"
+  ],
+  alta_carga_emocional: [
+    "estresse","estressado","estressada","ansioso","ansiosa","sobrecarregado","sobrecarregada","sobrecarga","pressao","pressão",
+    "tenso","tensa","nervoso","nervosa","autocobranca","auto cobranca","autocobrança","auto cobrança","burnout","esgotamento"
+  ],
+
+  // Execução / foco / tempo
+  perfil_executor: [
+    "organizacao","organização","organizado","organizada","gestao do tempo","gestao de tempo","planejamento","planejar","produtividade",
+    "detalhista","disciplinado","disciplinada","processo","procedimento","sop","padronizacao","padronização","5s","kanban","gtd",
+    "checklist","check list","prazos","prazo","cumpre prazo","cronograma","rotina","execucao","execução","follow up","acompanhar"
+  ],
+  precisa_foco: [
+    "foco","focar","distraido","distraída","distraido","distraida","priorizacao","priorização","prioridade","desorganizado","desorganizada",
+    "espalhado","multitarefa","multi tarefa","interrupcoes","interrupções","procrastinar","procrastinacao","foco profundo","deep work"
+  ],
+  gestao_tempo_dificuldade: [
+    "gestao do tempo","gestao de tempo","sem tempo","falta de tempo","conciliar","conciliar faculdade","agenda cheia","atraso","atrasos",
+    "perco prazos","perde prazo","perder prazo","adiar","deixar pra depois","deixar para depois","backlog","cronograma apertado"
+  ],
+
+  // Inovação / pensamento
+  perfil_inovador: [
+    "criatividade","criativo","criativa","inovacao","inovação","ideacao","ideação","brainstorm","design thinking","mvp",
+    "prototipagem","experimento","hipotese","hipótese","fora da caixa","pensar diferente","serendipidade"
+  ],
+  perfil_estrategico: [
+    "estrategico","estratégico","pensamento estrategico","pensamento estratégico","visao de longo prazo","visão de longo prazo",
+    "planejamento estrategico","planejamento estratégico","okrs","okr","kpi","indicadores","posicionamento","trade off","trade-off",
+    "analise","análise","matriz bcg","5 forcas","5 forças","swot","roadmap","visao sistemica","visão sistêmica","holistico","holístico"
+  ],
+  perfil_resiliente: [
+    "persistencia","persistência","resiliente","nao desiste","não desiste","constancia","constância","consistencia","consistência",
+    "superar erros","aprender com erros","crescimento","growth mindset","antifragil","antifrágil","disciplina"
+  ],
+
+  // Cultura / atitudes
+  comportamento_resistente: [
+    "resistente","resistencia a mudanca","resistência a mudança","questiona tudo","opositor","oposição","boicote","sabotagem",
+    "na minha epoca","na minha época","ceticismo excessivo","dificulta"
+  ],
+  comportamento_agressivo: [
+    "agressivo","agressiva","grosso","grossa","ríspido","rispido","rude","hostil","explosivo","explosiva","eleva a voz","grita"
+  ],
+  comportamento_negativo: [
+    "reclama","reclamando","reclamão","reclamona","pessimista","negativo","cinico","cínico","nao vai dar certo","não vai dar certo",
+    "isso nao funciona","isso não funciona","critica destrutiva","crítica destrutiva"
+  ],
+  desrespeito_cultura: [
+    "desrespeitoso","desrespeitosa","antietico","antiético","anti etico","fala mal da empresa","queima a empresa","desalinhado",
+    "desalinhada","contra os valores","fere valores","sem espirito de equipe","sem espírito de equipe"
+  ],
+  resistencia_feedback: [
+    "nao aceita critica","não aceita crítica","se defende","defensivo","defensiva","justifica","arruma desculpa","ignora feedback",
+    "resistente a feedback","nao muda","não muda","reage mal a feedback","reativo ao feedback"
+  ],
+
+  // Soft / Hard
+  perfil_soft_skills_em_desenvolvimento: [
+    "soft skills","habilidades interpessoais","relacionamento","escuta","colaboracao","colaboração","trabalho em equipe",
+    "resolucao de conflitos","resolução de conflitos","networking"
+  ],
+  perfil_hard_skills_forte: [
+    "hard skills","hard skill","excel","power bi","powerbi","dados","analise de dados","análise de dados","python","sql",".net","vb.net",
+    "javascript","bi","dashboard","financas","finanças","engenharia","ux","ui","marketing digital","crm","modelo financeiro"
+  ],
+
+  // Trilhas temáticas adicionais
+  perfil_financeiro: [
+    "dre","demonstracao de resultados","demonstração de resultados","fluxo de caixa","margem","markup","mark up","roi","roic","valuation",
+    "custo fixo","custo variavel","custos variaveis","precificacao","precificação","orcamento","orçamento","viabilidade"
+  ],
+  perfil_mapeamento_processos: [
+    "bpm","bpmn","mapeamento","processos","fluxograma","sipoc","pdca","kaizen","lean","six sigma","ishikawa","5 porques","5 porquês",
+    "padronizacao","padronização","procedimentos","sop","melhoria continua","melhoria contínua"
+  ],
+
+  // Auto-desenvolvimento / liderança desejada
+  abertura_aprendizado: [
+    "aprendizado","aberto ao feedback","aberta ao feedback","melhoria continua","melhoria contínua","quero crescer","aprimorar",
+    "aprender sempre","aprender continuamente","curiosidade"
+  ],
+  perfil_auto_desenvolvimento: [
+    "autoconhecimento","auto conhecimento","aprender mais","evoluir","reflexao","reflexão","habitos","hábitos","mudanca de habito",
+    "mudança de hábito","meditacao","meditação","metas pessoais","1% melhor"
+  ],
+  perfil_lideranca_desejada: [
+    "quero ser lider","quero liderar","cargo de lideranca","cargo de liderança","gestao","gestão","coordenacao","coordenação",
+    "almeja coordenacao","almeja coordenação","pretende liderar"
+  ]
+};
+
+/***************
+ * FUNÇÕES BASE
+ ***************/
+function normalize_(s) {
+  if (!s) return "";
+  return s.toString()
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ").trim();
+}
+function colByLetter_(letter) {
+  const A = 'A'.charCodeAt(0);
+  let col = 0;
+  const up = letter.toUpperCase();
+  for (let i = 0; i < up.length; i++) col = col * 26 + (up.charCodeAt(i) - A + 1);
+  return col;
+}
+function clearValidation_(sheet, colLetter) {
+  const col = colByLetter_(colLetter);
+  const lastRow = Math.max(sheet.getLastRow(), 2);
+  sheet.getRange(1, col, lastRow).clearDataValidations();
+}
+
+/** Expansor de sinônimos no próprio texto (cobre variações comuns) */
+function augmentText_(t) {
+  let a = " " + t + " ";
+
+  // gestão de tempo — variações
+  a = a.replace(/gestao de tempo/g, "gestao de tempo gestao do tempo gerenciamento do tempo");
+  // sobrecarga / autocobrança — variações
+  a = a.replace(/auto cobranca/g, "autocobranca auto cobranca");
+  a = a.replace(/sobrecarga/g, "sobrecarga sobrecarregado sobrecarregada");
+  // conciliar faculdade / conciliar
+  a = a.replace(/conciliar faculdade/g, "conciliar conciliar faculdade");
+  // prazo/prazos
+  a = a.replace(/prazos/g, "prazos prazo");
+  // procrastinar/procrastinação
+  a = a.replace(/procrastinacao/g, "procrastinacao procrastinar");
+  // feedbacks
+  a = a.replace(/feedbacks/g, "feedbacks feedback");
+  // comunicacao/assertividade (com/sem acento já é coberto pela normalize_, mas reforçamos raízes)
+  a = a.replace(/comunicacao/g, "comunicacao comunicar comunicador comunicativa comunicativo");
+  a = a.replace(/assertividade/g, "assertividade assertivo assertiva");
+  return a.trim();
+}
+
+/********************************************
+ * SELEÇÃO DE CAMPOS DE TEXTO DA SUA PLANILHA
+ ********************************************/
+function pickTextColsByHeader_(headerRow) {
+  const H = headerRow.map(normalize_);
+  const keys = [
+    "pontos fortes",
+    "pontos fracos",
+    "desafios",
+    "o que voce considera um desafio",
+    "desafio para seu crescimento",
+    "o que podemos fornecer",
+    "apoio para desafios",
+    "proximos passos",
+    "porque",
+    "quem e voce"
+  ];
+  const idxs = [];
+  H.forEach((h, i) => {
+    if (keys.some(k => h.includes(k))) idxs.push(i);
+  });
+  // fallback: posições típicas se os cabeçalhos não forem encontrados
+  return idxs.length ? idxs : [7, 20, 11, 12, 15, 16].filter(i => i < headerRow.length);
+}
+
+/******************************
+ * FUNÇÃO PRINCIPAL (SIMPLES)
+ ******************************/
+function preencherPerfisPDI() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) throw new Error(`Aba "${SHEET_NAME}" não encontrada.`);
+
+  const lastRow = sh.getLastRow();
+  const lastCol = sh.getLastColumn();
+  if (lastRow < 2) return;
+
+  const destCol = colByLetter_(DEST_COL_LETTER);
+
+  // Header e remoção de validação na coluna de saída
+  sh.getRange(1, destCol).setValue(OUTPUT_HEADER);
+  clearValidation_(sh, DEST_COL_LETTER);
+
+  // Lê tudo de uma vez
+  const data = sh.getRange(1, 1, lastRow, lastCol).getValues();
+  const header = data[0];
+  const textIdxs = pickTextColsByHeader_(header);
+
+  const out = [];
+  for (let r = 2; r <= lastRow; r++) {
+    const row = data[r-1];
+
+    // Junta textos relevantes + normaliza + expande sinônimos
+    const textos = textIdxs.map(i => row[i] || "").join(" ");
+    let norm = normalize_(textos);
+    norm = augmentText_(norm);
+
+    // Score por perfil
+    const scores = [];
+    Object.keys(PROFILE_TAGS).forEach(p => {
+      const hits = PROFILE_TAGS[p].reduce((acc, kw) => acc + (norm.includes(normalize_(kw)) ? 1 : 0), 0);
+      if (hits > 0) scores.push({ perfil: p, score: hits });
+    });
+
+    if (!scores.length) {
+      out.push(["Perfil não encontrado"]);
+    } else {
+      scores.sort((a,b) => b.score - a.score);
+      out.push([scores.map(s => s.perfil).join(", ")]); // todos os perfis detectados, ordenados
+      // se quiser só TOP1: out.push([scores[0].perfil]);
+    }
+  }
+
+  // Escreve de uma vez (linhas 2..lastRow)
+  sh.getRange(2, destCol, out.length, 1).setValues(out);
+}
