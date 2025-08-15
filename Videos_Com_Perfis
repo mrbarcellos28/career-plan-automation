@@ -1,0 +1,163 @@
+/************ CONFIG ************/
+const ABA_ALVO = "Primeiro acompanhamento";   // onde está A2 e onde escrever
+const CELULA_NOME = "A2";
+
+const ABA_RESPOSTAS = "Respostas ao formulário 1"; // origem dos perfis por nome
+const COLS_NOME_PARA_BUSCA = [1, 2, 3];  // procurar o nome em A, B e C
+const COL_PERFIS = 22; // V: lista de perfis do membro (separados por vírgula/; ou quebra de linha)
+
+const ABA_CURSOS = "Banco de Cursos"; // catálogo de cursos
+// colunas do catálogo
+const COL_CURSO = 1;   // A
+const COL_AUTOR = 2;   // B
+const COL_LINK  = 3;   // C
+const COL_TIPO  = 9;   // I - "Tipo de Perfil" (opcional, pode ter múltiplos perfis em uma célula)
+const COL_P1    = 10;  // J - Perfil 1
+const COL_P2    = 11;  // K - Perfil 2
+const COL_P3    = 12;  // L - Perfil 3
+
+// destino no "Primeiro acompanhamento"
+const DEST_COL_PERFIL = 2;      // B
+const DEST_COL_CURSO  = 3;      // C
+const DEST_COL_AUTOR  = 4;      // D
+const DEST_COL_LINK   = 5;      // E
+const DEST_START_ROW  = 2;      // linha inicial
+
+const MAX_RECOM_POR_PERFIL = 3; // quantos cursos sugerir por perfil
+const LIMPAR_LINHAS = 300;      // quanto limpar nas colunas B..E antes de escrever
+/********************************/
+
+/** Dispara quando A2 é alterada manualmente */
+function onEdit(e) {
+  try {
+    if (!e) return;
+    const sh = e.range.getSheet();
+    if (sh.getName() === ABA_ALVO && e.range.getA1Notation() === CELULA_NOME) {
+      atualizarPerfisEEmparelharCursos_();
+    }
+  } catch (_) {}
+}
+
+/** Rode manualmente para testar/autorizar */
+function atualizarPerfisEEmparelharCursos_() {
+  const ss = SpreadsheetApp.getActive();
+  const shAlvo = ss.getSheetByName(ABA_ALVO);
+  const shResp = ss.getSheetByName(ABA_RESPOSTAS);
+  const shCursos = ss.getSheetByName(ABA_CURSOS);
+  if (!shAlvo || !shResp || !shCursos) return;
+
+  // limpa B..E (antigos) algumas linhas
+  shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL, LIMPAR_LINHAS, (DEST_COL_LINK - DEST_COL_PERFIL + 1)).clearContent();
+
+  // Nome selecionado
+  const nomeSel = shAlvo.getRange(CELULA_NOME).getDisplayValue();
+  const key = norm_(nomeSel);
+  if (!key) {
+    shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL).setValue("Selecione um nome em A2.");
+    return;
+  }
+
+  // === 1) Pegar lista de perfis do membro (aba de respostas) ===
+  const last = shResp.getLastRow();
+  if (last < 2) {
+    shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL).setValue("Sem dados na aba 'Respostas ao formulário 1'.");
+    return;
+  }
+
+  const nLinhas = last - 1;
+  const dados = shResp.getRange(2, 1, nLinhas, COL_PERFIS).getValues(); // A..V
+  let idx = -1;
+  for (let i = nLinhas - 1; i >= 0; i--) {
+    for (const c of COLS_NOME_PARA_BUSCA) {
+      if (norm_(dados[i][c - 1]) === key) { idx = i; break; }
+    }
+    if (idx !== -1) break;
+  }
+
+  if (idx === -1) {
+    shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL).setValue("Nome não encontrado na aba 'Respostas ao formulário 1'.");
+    return;
+  }
+
+  const listaBruta = (dados[idx][COL_PERFIS - 1] || "").toString();
+  const perfisMembro = splitPerfis_(listaBruta);
+  if (!perfisMembro.length) {
+    shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL).setValue("Sem perfis para este nome.");
+    return;
+  }
+
+  // Escreve perfis (um por linha) em B
+  const valoresPerfis = perfisMembro.map(p => [p]);
+  shAlvo.getRange(DEST_START_ROW, DEST_COL_PERFIL, valoresPerfis.length, 1).setValues(valoresPerfis);
+
+  // === 2) Recomendação de cursos por perfil (aba Banco de Cursos) ===
+  const lastC = shCursos.getLastRow();
+  if (lastC < 2) return;
+
+  const linhasC = lastC - 1;
+  // lê A..L de uma vez
+  const cursos = shCursos.getRange(2, 1, linhasC, COL_P3).getValues(); // A..L
+
+  // Pré-processa perfis de cada curso (J/K/L + I dividido)
+  const cursosEnriquecidos = cursos.map(row => {
+    const curso  = row[COL_CURSO - 1] || "";
+    const autor  = row[COL_AUTOR - 1] || "";
+    const link   = row[COL_LINK  - 1] || "";
+    const tipoI  = (row[COL_TIPO  - 1] || "").toString();
+    const p1     = (row[COL_P1    - 1] || "").toString();
+    const p2     = (row[COL_P2    - 1] || "").toString();
+    const p3     = (row[COL_P3    - 1] || "").toString();
+
+    // conjunto de perfis normalizados para o curso
+    const setPerfis = new Set();
+    splitPerfis_(tipoI).forEach(p => setPerfis.add(norm_(p)));
+    [p1, p2, p3].forEach(p => { const np = norm_(p); if (np) setPerfis.add(np); });
+
+    return { curso, autor, link, perfis: setPerfis };
+  });
+
+  // Para cada perfil do membro, pega até N cursos que contenham esse perfil
+  for (let i = 0; i < perfisMembro.length; i++) {
+    const perfil = perfisMembro[i];
+    const perfilKey = norm_(perfil);
+
+    const matches = [];
+    for (const c of cursosEnriquecidos) {
+      if (c.perfis.has(perfilKey)) {
+        matches.push(c);
+        if (matches.length >= MAX_RECOM_POR_PERFIL) break;
+      }
+    }
+
+    if (!matches.length) continue;
+
+    // monta strings (várias linhas por célula)
+    const cursosStr = matches.map(m => m.curso).join("\n");
+    const autoresStr = matches.map(m => m.autor).join("\n");
+    const linksStr = matches.map(m => m.link).join("\n");
+
+    const r = DEST_START_ROW + i;
+    shAlvo.getRange(r, DEST_COL_CURSO).setValue(cursosStr);
+    shAlvo.getRange(r, DEST_COL_AUTOR).setValue(autoresStr);
+    shAlvo.getRange(r, DEST_COL_LINK ).setValue(linksStr);
+  }
+}
+
+/* ---------- helpers ---------- */
+function splitPerfis_(texto) {
+  if (!texto) return [];
+  return texto
+    .toString()
+    .replace(/\r?\n/g, ",")
+    .split(/[,;]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function norm_(v) {
+  return v == null ? "" : v.toString()
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
